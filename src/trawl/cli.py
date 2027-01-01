@@ -114,7 +114,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     fan = sub.add_parser("fan", help="call a python function over a JSON list of items")
-    fan.add_argument("--function", required=True, help="importable path, such as mymodule.work")
+    fan.add_argument(
+        "--function",
+        required=True,
+        help="import module.attribute from the current directory, e.g. mymodule.work",
+    )
     fan.add_argument("--input", required=True, help="JSON file holding a list, or - for stdin")
     _add_common_run_flags(fan)
 
@@ -174,8 +178,12 @@ def _load_callable(dotted_path: str) -> Callable:
         raise ValueError("--function needs module.attribute")
     if "" not in sys.path:
         sys.path.insert(0, "")
-    module = importlib.import_module(module_name)
-    target = getattr(module, attribute)
+    try:
+        module = importlib.import_module(module_name)
+        target = getattr(module, attribute)
+    except (ImportError, AttributeError) as exc:
+        search_root = sys.path[0] or str(Path.cwd())
+        raise ValueError(f"{exc} (search starts at {search_root})") from exc
     if not callable(target):
         raise TypeError(f"{dotted_path} is not callable")
     return target

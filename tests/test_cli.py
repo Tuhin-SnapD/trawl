@@ -216,6 +216,15 @@ def test_cli_version_flag(tmp_path):
     assert result.stdout.startswith("trawl ")
 
 
+def test_fan_reports_search_root_for_unresolved_functions(tmp_path):
+    root = project(tmp_path)
+    for name in ("missing_trawl_module.work", "json.missing_attribute"):
+        result = run("fan", "--function", name, "--input", "-", cwd=root, stdin_text="[]")
+        assert result.returncode == 2
+        assert name in result.stderr
+        assert str(root.resolve()) in result.stderr
+        assert "Traceback" not in result.stderr
+        assert len(result.stderr.splitlines()) == 1
 def test_fail_fast_summary_does_not_count_skips_as_successes(tmp_path):
     result = run(
         "xargs", "--input", "-", "--concurrency", "1", "--fail-fast", "--quiet",
